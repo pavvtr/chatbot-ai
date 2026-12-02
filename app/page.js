@@ -1,69 +1,161 @@
-import Image from "next/image";
+
+"use client";
+
+import { useState } from "react";
 
 export default function Home() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function sendMessage(e) {
+    e.preventDefault();
+
+    if (!input.trim() || loading) return;
+
+    const userMessage = {
+      role: "user",
+      content: input.trim(),
+    };
+
+    const updatedMessages = [...messages, userMessage];
+
+    setMessages(updatedMessages);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: updatedMessages,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Something went wrong");
+      }
+
+      const aiMessage = {
+        role: "assistant",
+        content: data.reply,
+      };
+
+      setMessages([...updatedMessages, aiMessage]);
+
+    } catch (error) {
+      setMessages([
+        ...updatedMessages,
+        {
+          role: "assistant",
+          content: "Sorry, I couldn't get a response. Please try again.",
+        },
+      ]);
+
+      console.error("Chat error:", error);
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main className="min-h-screen bg-gray-950 text-white flex flex-col">
+
+      {/* Header */}
+      <header className="p-5 border-b border-gray-800 text-center">
+        <h1 className="text-3xl font-bold text-blue-400">
+          SmartChat AI
+        </h1>
+        <p className="text-gray-400 text-sm mt-2">
+          Your AI-powered personal assistant
+        </p>
+      </header>
+
+      {/* Chat Messages */}
+      <section className="flex-1 w-full max-w-3xl mx-auto p-4 overflow-y-auto">
+
+        {messages.length === 0 && (
+          <div className="text-center mt-32">
+            <h2 className="text-3xl font-semibold mb-4">
+              Hello! Welcome to SmartChat AI
+            </h2>
+            <p className="text-gray-400">
+              Ask me anything. I'm here to help!
+            </p>
+          </div>
+        )}
+
+        {messages.map((message, index) => (
+          <div
+            key={index}
+            className={`mb-5 flex ${
+              message.role === "user"
+                ? "justify-end"
+                : "justify-start"
+            }`}
+          >
+            <div
+              className={`max-w-[80%] p-4 rounded-2xl ${
+                message.role === "user"
+                  ? "bg-blue-600"
+                  : "bg-gray-800"
+              }`}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              <p className="text-xs text-gray-300 mb-2">
+                {message.role === "user" ? "You" : "SmartChat AI"}
+              </p>
+
+              <p className="whitespace-pre-wrap break-words">
+                {message.content}
+              </p>
+            </div>
+          </div>
+        ))}
+
+        {loading && (
+          <p className="text-gray-400 text-sm mb-4">
+            SmartChat AI is thinking...
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        )}
+
+      </section>
+
+      {/* Message Input */}
+      <footer className="w-full max-w-3xl mx-auto p-4">
+        <form
+          onSubmit={sendMessage}
+          className="flex gap-3"
+        >
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Type your message here..."
+            disabled={loading}
+            className="flex-1 rounded-xl bg-gray-800 border border-gray-700 p-4 outline-none focus:border-blue-500"
+          />
+
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-6 rounded-xl font-semibold"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            Send
+          </button>
+        </form>
+
+        <p className="text-center text-gray-500 text-xs mt-3">
+          Powered by Gemini AI
+        </p>
+      </footer>
+
+    </main>
   );
 }
+
